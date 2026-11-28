@@ -295,55 +295,44 @@
   (rm-retransform-node self)
   (values))
 
-(defmethod translate-node ((self node-mixin) (vec vec3))
+(defmethod translate-node ((self node-mixin) (vec 3dm.coalton::vec3))
   (setf (the origin) (v+ (the origin) vec))
   (values))
 
 (defgeneric transform-coordinate (coordinate node)
   (:documentation "Given a vector and a node, return a new vector which is the transformation of the original vector into the parent coordinate system of the node."))
 
-(defmethod transform-coordinate ((vec 3dm.d:vec3) (self node-mixin))
+(defmethod transform-coordinate ((vec 3dm.coalton::vec3) (self node-mixin))
   (let ((vec4 (m* (vec4 (vx vec) (vy vec) (vz vec) 1) (the matrix))))
     (safe-euclid vec4)))
 
-(defmethod transform-coordinate ((vec 3dm.f:vec3) (self node-mixin))
-  (let ((vec4 (m* (vec4 (vx vec) (vy vec) (vz vec) 1) (the matrix))))
-    (safe-euclid vec4)))
 
 (defgeneric global-transform-coordinate (coordinate node)
   (:documentation "Given a vector and a node, return a new vector which is the transformation of the original vector into the global coordinate system."))
 
-(defmethod global-transform-coordinate ((vec 3dm.d::vec3) (self node-mixin))
+(defmethod global-transform-coordinate ((vec 3dm.coalton::vec3) (self node-mixin))
   (let ((vec4 (m* (vec4 (vx vec) (vy vec) (vz vec) 1) (the global-matrix))))
     (safe-euclid vec4)))
 
-(defmethod global-transform-coordinate ((vec 3dm.f::vec3) (self node-mixin))
-  (let ((vec4 (m* (vec4 (vx vec) (vy vec) (vz vec) 1) (the global-matrix))))
-    (safe-euclid vec4)))
 
 (defgeneric untransform-coordinate (coordinate node)
   (:documentation "Given a vector and a node, where the vector is represented in the parent coordinate system of the node, return a new vector which is represented in the coordinate system of the node itself."))
 
-(defmethod untransform-coordinate ((vec 3dm.d::vec3) (self node-mixin))
+(defmethod untransform-coordinate ((vec 3dm.coalton::vec3) (self node-mixin))
   (let ((vec4 (m* (vec4 (vx vec) (vy vec) (vz vec) 1) (the inverse-matrix))))
     (safe-euclid vec4)))
 
-(defmethod untransform-coordinate ((vec 3dm.f::vec3) (self node-mixin))
+
+
+(defmethod transform-coordinate-to ((vec 3dm.coalton::vec3) (self node-mixin))
   (let ((vec4 (m* (vec4 (vx vec) (vy vec) (vz vec) 1) (the inverse-matrix))))
     (safe-euclid vec4)))
 
-(defmethod transform-coordinate-to ((vec 3dm.d::vec3) (self node-mixin))
-  (let ((vec4 (m* (vec4 (vx vec) (vy vec) (vz vec) 1) (the inverse-matrix))))
-    (safe-euclid vec4)))
-
-(defmethod transform-coordinate-to ((vec 3dm.f::vec3) (self node-mixin))
-  (let ((vec4 (m* (vec4 (vx vec) (vy vec) (vz vec) 1) (the inverse-matrix))))
-    (safe-euclid vec4)))
 
 (defgeneric untransform-global-coordinate (global-coordinate node)
   (:documentation "Given a global coordinate, return a new vector which is the the coordinate as represented in the node's coordinate system."))
 
-(defmethod untransform-global-coordinate ((vec vec3) (self node-mixin))
+(defmethod untransform-global-coordinate ((vec 3dm.coalton::vec3) (self node-mixin))
   (let ((vec4 (m* (vec4 (vx vec) (vy vec) (vz vec) 1) (the inverse-global-matrix))))
     (safe-euclid vec4)))
 
@@ -380,12 +369,12 @@
 (defgeneric transform-coordinate-from-to (coordinate from to)
   (:documentation "function `transform-coordinate-from-to' coordinate from to --> (from or to can be nil, meaning global), returns coordinate argument which is considered in coordinate system `from' transformed into coordinate system of `to'. `from' and `to' can be any node in a tree of nodes, as long as they are in the same tree.  nil means global coordinate system, which is not necessarily the same as root."))
 
-(defmethod transform-coordinate-from-to ((coordinate 3dm.d::vec3) from to)
+(defmethod transform-coordinate-from-to ((coordinate 3dm.coalton::vec3) from to)
   (safe-euclid (transform-coordinate-from-to-1
 		(vec4 (vx coordinate) (vy coordinate) (vz coordinate) 1.0d0)
 		from to)))
 
-(defmethod transform-coordinate-from-to ((coordinate 3dm.d::vec2) from to)
+(defmethod transform-coordinate-from-to ((coordinate 3dm.coalton::vec2) from to)
   (safe-euclid (transform-coordinate-from-to-1
 		(vec4 (vx coordinate) (vy coordinate) 0.0d0 1.0d0)
 		from to)))
@@ -395,12 +384,12 @@
 (defgeneric transform-from-global-coordinate (coordinate to)
   (:documentation "function `transform-from-global-coordinate' coordinate to is equivalent to --> transform-coordinate-from-to coordinate nil to, returns coordinate, which is considered in the global coordinate system into coordinate system of `to'"))
 
-(defmethod transform-from-global-coordinate ((coordinate 3dm.d::vec3) to)
+(defmethod transform-from-global-coordinate ((coordinate 3dm.coalton::vec3) to)
   (safe-euclid
    (m* (vec4 (vx coordinate) (vy coordinate) (vz coordinate) 1.0d0)
        (send to inverse-global-matrix))))
 
-(defmethod transform-from-global-coordinate ((coordinate 3dm.d::vec2) to)
+(defmethod transform-from-global-coordinate ((coordinate 3dm.coalton::vec2) to)
   (safe-euclid
    (m* (vec4 (vx coordinate) (vy coordinate) 0.0d0 1.0d0)
        (send to inverse-global-matrix))))
@@ -409,12 +398,12 @@
 (defgeneric transform-to-global-coordinate (coordinate from)
   (:documentation "function `transform-to-global-coordinate' coordinate from is equivalent to --> transform-coordinate-from-to coord from nil, returns coordinate, which is consider in the coordinate system of `from' as a global coordinate"))
 
-(defmethod transform-to-global-coordinate ((coordinate 3dm.d::vec3) from)
+(defmethod transform-to-global-coordinate ((coordinate 3dm.coalton::vec3) from)
   (safe-euclid
    (m* (vec4 (vx coordinate) (vy coordinate) (vz coordinate) 1.0d0)
        (send from global-matrix))))
 
-(defmethod transform-to-global-coordinate ((coordinate 3dm.d::vec2) from)
+(defmethod transform-to-global-coordinate ((coordinate 3dm.coalton::vec2) from)
   (safe-euclid
    (m* (vec4 (vx coordinate) (vy coordinate) 0.0d0 1.0d0)
        (send from global-matrix))))
