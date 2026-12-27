@@ -94,8 +94,8 @@
   
   :inputs
   ((visible? :visual t)
-   (origin (vec3 0 0 0))
-   (rotation (quat 0 0 0 1)))
+   (origin :visual (vec3 0 0 0))
+   (rotation :visual (quat 0 0 0 1)))
   
   :attributes
   ((rotation-matrix
