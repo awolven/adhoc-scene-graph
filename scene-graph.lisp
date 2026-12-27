@@ -11,8 +11,6 @@
   (sb-ext:with-locked-hash-table (*object-id->object-table*)
     (gethash id *object-id->object-table*)))
 
-;; start the counter for lisp objects at the end of half of int so we can use foreign handled ints
-;; as oids directly without needing to access this counter (such as parasolid tags)
 (defvar *object-id-counter* 0)
 
 (defun new-object-id ()
@@ -29,18 +27,6 @@
       (vec3 (/ (vx vec4) (vw vec4))
 	    (/ (vy vec4) (vw vec4))
 	    (/ (vz vec4) (vw vec4)))))
-
-#+NIL
-(defgeneric rm-erase-node (node)
-  (:documentation "Erases retained mode portion of a node and it's descendants.  Default method does nothing.")
-  (:method (node) (declare (ignore node)) (values)))
-
-#+NIL
-(defgeneric rm-draw-node (node)
-  (:documentation "Redraws retained mode portion of a node and it's descendants.  Does not delete old geometry. Default method does nothing.")
-  (:method (node) (declare (ignore node)) (values)))
-
-
 
 (defmethod rm-redraw-node (node)
   (rm-erase-node node)
@@ -132,22 +118,6 @@
 		   (remove-if-not #'(lambda (child)
 				      (typep child 'node-mixin))
 				  (the children))))))
-
-#+NIL
-(defmethod rm-draw-node :after ((node node-mixin))
-  (setf (slot-value node 'redraw?) nil)
-  (setf (slot-value node 'retransform?) nil)
-  (values))
-
-#+NIL
-(defmethod initialize-instance :after ((instance node-mixin) &rest initargs
-				     &key &allow-other-keys)
-  (declare (ignore initargs))
-  ;; this causes (the-part ...) not to work in component definitions
-  ;; since rm-redraw-node depends on instantiating part,
-  ;; and the act of instantiating part re-enters rm-redraw-node
-  (rm-redraw-node instance)
-  (values))
 
 (defmethod initialize-instance :before ((instance node-mixin) &rest initargs
 					&key (scene nil kwd-scene-present-p)
@@ -252,20 +222,11 @@
 (defmethod rm-retransform-node ((self node-mixin))
   (node-set-model-matrix self))
 
-;; in defgeneric
-;;(defmethod rm-retransform-node (self)
-;;  (values))
-
 (defmethod rm-erase-node ((self node-mixin))
   (when (the scene)
     (when (the primitive-handles)
       (delete-primitives (the scene) (the primitive-handles))
       (setf (the primitive-handles) nil)))
-  (values))
-
-#+NIL
-(defmethod rm-erase-node ((self group-owner-mixin))
-  (delete-group (the scene) (the group) nil)
   (values))
 
 (defmethod rm-erase-node-recursively (node)
