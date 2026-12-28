@@ -270,7 +270,7 @@
 			      (throw 'suppressed (values)))))
       (call-next-method))))
 
-(defmethod gfx::update-node :around (scene (self node-mixin) &key &allow-other-keys)
+(defmethod gfx::scene-update :around (scene (self node-mixin) &key &allow-other-keys)
   (catch 'suppressed
     (handler-bind ((error #'(lambda (e)
 			      (bt:release-recursive-lock (slot-value self 'adhoc::root-lock))
