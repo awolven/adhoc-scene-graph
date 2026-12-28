@@ -28,6 +28,7 @@
 	    (/ (vy vec4) (vw vec4))
 	    (/ (vz vec4) (vw vec4)))))
 
+#+NOMORE
 (defmethod rm-redraw-node (node)
   (rm-erase-node node)
   (rm-draw-node node)
@@ -146,25 +147,28 @@
   (prog1 (call-next-method)
     (unless (superior instance)
       (bt:make-thread #'(lambda ()
-			  (rm-draw-node-recursively instance))
+			  (gfx::scene-update (send instance krma::scene) instance))
 		      :name "initial draw thread")
       (let ((scene (send instance scene)))
 	(when scene
 	  (setf (krma::node-children scene)
 		(fset:with (krma::node-children scene) instance)))))))
 
+#+NOMORE
 (defun rm-draw-node-recursively (node)
   (rm-draw-node node)
   (let ((children (send node children)))
     (mapcar #'rm-draw-node-recursively children)
     (values)))
 
+#+NOMORE
 (defun rm-redraw-node-recursively (node)
   (rm-redraw-node node)
   (let ((children (send node children)))
     (mapcar #'rm-redraw-node-recursively children)
     (values)))
 
+#+NOMORE
 (defun refresh-rm-graphics-recursively (node)
   (when (typep node 'node-mixin)
     (unless (slot-value node 'primitive-handles)
@@ -177,17 +181,27 @@
 
 (defmethod maybe-refresh-rm-graphics-from-root-in-new-thread ((node adhoc-mixin))
   (let ((root (send node root)))
-    (when (typep root 'node-mixin)
-      (let ((scene (send root scene)))
-	(when scene
-	  (when (fset:contains? (krma::node-children scene) root)
-	    (bt:make-thread #'(lambda ()
-				(refresh-rm-graphics-recursively root))
-			    :name "refresh graphics thread")))))))
+    (let ((scene (send root krma::scene)))
+      (when scene
+	(when (fset:contains? (krma::node-children scene) root)
+	  (bt:make-thread #'(lambda ()
+			      (gfx::scene-update scene root))
+			  :name "refresh graphics thread")))))
+  (values))
+
+(defmethod maybe-refresh-rm-graphics-from-root-in-new-thread (object)
+  (let ((scene (and (slot-exists-p object 'krma::scene) (send object krma::scene))))
+    (when scene
+      (when (fset:contains? (krma::node-children scene) object)
+	(bt:make-thread #'(lambda ()
+			    (gfx::scene-update scene object))
+			:name "refresh graphics thread"))))
+  (values))
   
   
 (defmethod add-to-scene (node &optional (scene (krma:default-scene)))
-  (push node (krma::node-children scene))
+  (setf (krma::node-children scene)
+	(fset::with (krma::node-children scene) node))
   (values))  
 
 (defun remove-from-scene (node &optional (scene (krma:default-scene)))
@@ -222,6 +236,7 @@
 (defmethod rm-retransform-node ((self node-mixin))
   (node-set-model-matrix self))
 
+#+NOMORE
 (defmethod rm-erase-node ((self node-mixin))
   (when (the scene)
     (when (the primitive-handles)
@@ -229,15 +244,18 @@
       (setf (the primitive-handles) nil)))
   (values))
 
+#+NOMORE
 (defmethod rm-erase-node-recursively (node)
   (declare (ignore node))
   (values))
 
+#+NOMORE
 (defmethod rm-erase-node-recursively ((self node-mixin))
   (rm-erase-node self)
   (mapcar #'rm-erase-node-recursively (the children))
   (values))
 
+#+NOMORE
 (defmethod rm-draw-node :around ((self node-mixin))
   (catch 'suppressed
     (handler-bind ((error #'(lambda (e)
@@ -252,6 +270,25 @@
 			      (throw 'suppressed (values)))))
       (call-next-method))))
 
+(defmethod gfx::update-node :around (scene (self node-mixin) &key &allow-other-keys)
+  (catch 'suppressed
+    (handler-bind ((error #'(lambda (e)
+			      (bt:release-recursive-lock (slot-value self 'adhoc::root-lock))
+			      (setf (adhoc::suppressed? self) t)
+			      (make-instance 'error-report
+					     :node self
+					     :error e
+					     :backtrace (with-output-to-string (stream)
+							  (let ((*debug-io* stream))
+							    (sb-debug:print-backtrace))))
+			      (throw 'suppressed (values)))))
+      (call-next-method))))
+
+(defmethod gfx::scene-add-trivial :before (scene (self node-mixin) display-record &key &allow-other-keys)
+  (rm-retransform-node self)
+  (values))
+
+#+NOMORE
 (defmethod rm-draw-node :before ((self node-mixin))
   (rm-retransform-node self)
   (values))
