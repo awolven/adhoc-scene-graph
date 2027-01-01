@@ -146,6 +146,23 @@
   (declare (ignore initargs))
   (prog1 (call-next-method)
     (unless (superior instance)
+      (bt:make-thread
+       #'(lambda ()
+           (bt:with-recursive-lock-held
+               ((slot-value instance 'adhoc::root-lock))
+             (gfx::scene-update
+              (send instance krma::scene) instance)))
+       :name "initial draw thread")
+      (let ((scene (send instance scene)))
+        (when scene
+          (setf (krma::node-children scene)
+                (fset:with (krma::node-children scene) instance)))))))
+#+NIL
+(defmethod initialize-instance :around ((instance node-mixin) &rest initargs
+					&key &allow-other-keys)
+  (declare (ignore initargs))
+  (prog1 (call-next-method)
+    (unless (superior instance)
       (bt:make-thread #'(lambda ()
 			  (gfx::scene-update (send instance krma::scene) instance))
 		      :name "initial draw thread")
@@ -183,13 +200,22 @@
   (let ((root (send node root)))
     (let ((scene (send root krma::scene)))
       (when scene
-	(when (fset:contains? (krma::node-children scene) root)
-	  (bt:make-thread #'(lambda ()
-			      (gfx::scene-update scene root))
-			  :name "refresh graphics thread")))))
+        (when (fset:contains? (krma::node-children scene) root)
+          (bt:make-thread
+           #'(lambda ()
+               (bt:with-recursive-lock-held
+                   ((slot-value root 'adhoc::root-lock))
+                 (gfx::scene-update scene root)))
+           :name "refresh graphics thread")))))
+  (values))
+
+
+(defmethod maybe-refresh-rm-graphics-from-root-in-new-thread ((node adhoc-mixin))
+
   (values))
 
 (defmethod maybe-refresh-rm-graphics-from-root-in-new-thread (object)
+  #+NIL
   (let ((scene (and (slot-exists-p object 'krma::scene) (send object krma::scene))))
     (when scene
       (when (fset:contains? (krma::node-children scene) object)
@@ -273,15 +299,18 @@
 (defmethod gfx::scene-update :around (scene (self node-mixin) &key &allow-other-keys)
   (catch 'suppressed
     (handler-bind ((error #'(lambda (e)
-			      (bt:release-recursive-lock (slot-value self 'adhoc::root-lock))
-			      (setf (adhoc::suppressed? self) t)
-			      (make-instance 'error-report
-					     :node self
-					     :error e
-					     :backtrace (with-output-to-string (stream)
-							  (let ((*debug-io* stream))
-							    (sb-debug:print-backtrace))))
-			      (throw 'suppressed (values)))))
+			      (if (typep e 'sb-thread:thread-deadlock)
+				  (error e)
+				  (progn
+				(bt:release-recursive-lock (slot-value self 'adhoc::root-lock))
+				(setf (adhoc::suppressed? self) t)
+				(make-instance 'error-report
+					       :node self
+					       :error e
+					       :backtrace (with-output-to-string (stream)
+							    (let ((*debug-io* stream))
+							      (sb-debug:print-backtrace))))
+				(throw 'suppressed (values)))))))
       (call-next-method))))
 
 (defmethod gfx::scene-add-trivial :before (scene (self node-mixin) display-record &key &allow-other-keys)
